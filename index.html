@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#115e59">
+<title>タイピング</title>
+<style>
+  :root{
+    --teal:#115e59;
+    --teal-d:#0c3f3c;
+    --teal-l:#2dd4bf;
+    --bg:#042f2e;
+    --bg2:#063a38;
+    --ink:#ecfeff;
+    --muted:#7fd1c9;
+    --done:#5eead4;
+    --cur:#fef08a;
+    --miss:#fb7185;
+    --key:#0f4b47;
+    --key-a:#177e76;
+    --gold:#fcd34d;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;}
+  html{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",Meiryo,sans-serif;
+    touch-action:manipulation;
+    -webkit-text-size-adjust:100%;
+    user-select:none;
+  }
+  body{
+    height:100dvh;
+    height:100vh;
+    width:100%;
+    display:flex;
+    flex-direction:column;
+    background:
+      radial-gradient(120% 80% at 50% -10%, #0e514c 0%, var(--bg) 60%, var(--bg) 100%);
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap{
+    flex:1 1 auto;
+    width:100%;
+    max-width:560px;
+    margin:0 auto;
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+    position:relative;
+  }
+  /* ===== Top HUD ===== */
+  .hud{
+    flex:0 0 auto;
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:6px;
+    padding:8px 10px 4px;
+  }
+  .stat{
+    background:rgba(255,255,255,.05);
+    border:1px solid rgba(94,234,212,.18);
+    border-radius:10px;
+    padding:6px 4px;
+    text-align:center;
+    line-height:1.1;
+  }
+  .stat .lbl{font-size:10px;color:var(--muted);letter-spacing:.04em;}
+  .stat .val{font-size:19px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;}
+  .stat.time .val{color:var(--cur);}
+  .stat.combo .val{color:var(--gold);}
+
+  /* ===== Stage (play area) ===== */
+  .stage{
+    flex:1 1 auto;
+    min-height:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:6px 14px;
+    text-align:center;
+    gap:10px;
+  }
+  .kana{
+    font-size:clamp(26px,8.5vw,46px);
+    font-weight:800;
+    letter-spacing:.06em;
+    color:var(--ink);
+    text-shadow:0 2px 10px rgba(0,0,0,.35);
+    word-break:break-all;
+  }
+  .roma{
+    font-size:clamp(20px,6.5vw,34px);
+    font-weight:700;
+    letter-spacing:.02em;
+    font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+    line-height:1.35;
+    word-break:break-all;
+  }
+  .roma .d{color:var(--done);}
+  .roma .c{
+    color:#042f2e;
+    background:var(--cur);
+    border-radius:5px;
+    padding:0 2px;
+    animation:blink 1s steps(1,end) infinite;
+  }
+  .roma .c.bad{background:var(--miss);color:#fff;animation:none;}
+  .roma .r{color:var(--muted);}
+  @keyframes blink{50%{opacity:.45;}}
+  .meta{
+    font-size:12px;color:var(--muted);
+    display:flex;gap:14px;justify-content:center;flex-wrap:wrap;
+  }
+  .combo-pop{
+    position:absolute;top:8px;right:12px;
+    font-size:13px;font-weight:800;color:var(--gold);
+    opacity:0;transform:translateY(4px) scale(.9);
+    transition:opacity .15s,transform .15s;pointer-events:none;
+  }
+  .combo-pop.show{opacity:1;transform:translateY(0) scale(1);}
+
+  /* ===== Keyboard ===== */
+  .kbwrap{flex:0 0 auto;padding:4px 4px max(6px,env(safe-area-inset-bottom));}
+  .kbrow{display:flex;justify-content:center;gap:4px;margin-bottom:4px;}
+  .key{
+    flex:1 1 0;
+    min-width:0;
+    height:42px;
+    max-width:52px;
+    display:flex;align-items:center;justify-content:center;
+    background:var(--key);
+    border:1px solid rgba(94,234,212,.16);
+    border-radius:8px;
+    color:var(--ink);
+    font-size:16px;font-weight:700;
+    font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+    user-select:none;cursor:pointer;
+    transition:background .05s,transform .05s;
+  }
+  .key.wide{flex:1.6 1 0;max-width:none;font-size:13px;font-weight:600;}
+  .key.spc{flex:4 1 0;max-width:none;}
+  .key:active,.key.hit{background:var(--key-a);transform:translateY(1px);}
+  .key.next{background:#1f6f68;box-shadow:0 0 0 2px var(--cur) inset;}
+
+  /* ===== Overlays ===== */
+  .ov{
+    position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(4,47,46,.96),rgba(6,58,56,.98));
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:24px;gap:16px;z-index:5;
+  }
+  .ov.hide{display:none;}
+  .title{
+    font-size:clamp(30px,10vw,52px);font-weight:900;letter-spacing:.08em;
+    color:var(--ink);
+  }
+  .title .sub{display:block;font-size:14px;font-weight:600;color:var(--teal-l);letter-spacing:.2em;margin-top:6px;}
+  .lead{font-size:14px;color:var(--muted);line-height:1.7;max-width:340px;}
+  .btn{
+    appearance:none;border:none;cursor:pointer;
+    background:linear-gradient(180deg,var(--teal-l),#14b8a6);
+    color:#042f2e;font-weight:900;font-size:19px;letter-spacing:.05em;
+    padding:15px 44px;border-radius:14px;
+    box-shadow:0 6px 0 #0d7a70,0 10px 22px rgba(0,0,0,.35);
+    transition:transform .06s,box-shadow .06s;
+  }
+  .btn:active{transform:translateY(4px);box-shadow:0 2px 0 #0d7a70,0 4px 10px rgba(0,0,0,.35);}
+  .btn.sub{
+    background:rgba(255,255,255,.08);color:var(--ink);
+    box-shadow:none;border:1px solid rgba(94,234,212,.3);
+    font-size:14px;padding:10px 22px;
+  }
+  .opt{display:flex;gap:8px;}
+  .opt .chip{
+    padding:8px 16px;border-radius:999px;font-size:14px;font-weight:700;cursor:pointer;
+    background:rgba(255,255,255,.06);border:1px solid rgba(94,234,212,.25);color:var(--muted);
+  }
+  .opt .chip.on{background:var(--teal-l);color:#042f2e;border-color:var(--teal-l);}
+  .results{
+    display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:320px;
+  }
+  .results .cell{
+    background:rgba(255,255,255,.05);border:1px solid rgba(94,234,212,.2);
+    border-radius:12px;padding:12px;text-align:center;
+  }
+  .results .cell.full{grid-column:1/3;}
+  .results .lbl{font-size:11px;color:var(--muted);letter-spacing:.05em;}
+  .results .num{font-size:28px;font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums;}
+  .results .num.gold{color:var(--gold);}
+  .best{font-size:13px;color:var(--teal-l);font-weight:700;}
+  .newrec{
+    font-size:15px;font-weight:900;color:var(--gold);letter-spacing:.1em;
+    animation:pulse 1s ease-in-out infinite;
+  }
+  @keyframes pulse{50%{opacity:.5;}}
+
+  /* top-right mute */
+  .toolbar{
+    position:absolute;top:8px;left:10px;z-index:6;display:flex;gap:8px;
+  }
+  .iconbtn{
+    width:34px;height:34px;border-radius:9px;border:1px solid rgba(94,234,212,.25);
+    background:rgba(255,255,255,.06);color:var(--ink);font-size:16px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .hidden-input{position:absolute;opacity:0;height:1px;width:1px;pointer-events:none;left:-9999px;}
+
+  @media (max-height:560px){
+    .key{height:36px;}
+    .kana{font-size:clamp(22px,7vw,38px);}
+    .stat .val{font-size:17px;}
+  }
+</style>
+
+<style>/* spark-ux-v1 */input:not([type=button]):not([type=submit]):not([readonly]),textarea,select{font-size:16px}html{-webkit-text-size-adjust:100%}body{overscroll-behavior:none}button{touch-action:manipulation}</style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="タイピング">
+<!-- spark-pwa-v1 -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="タイピング">
+<meta property="og:description" content="出てくる言葉をローマ字で打つ！速さと正確さを競うタイピングゲーム">
+<meta property="og:url" content="https://maxtakaharu34-cmd.github.io/typing-jp">
+<meta property="og:image" content="https://maxtakaharu34-cmd.github.io/typing-jp/icon.svg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="タイピング">
+<meta name="twitter:description" content="出てくる言葉をローマ字で打つ！速さと正確さを競うタイピングゲーム">
+<meta name="twitter:image" content="https://maxtakaharu34-cmd.github.io/typing-jp/icon.svg">
+<!-- spark-og-v1 -->
+<style>/* spark-ux-v2 */*{-webkit-touch-callout:none}html{scroll-behavior:smooth;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}input,select,textarea{-webkit-appearance:none;appearance:none}button{cursor:pointer}button:disabled{cursor:not-allowed}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid #5fc4ff;outline-offset:2px}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}}</style>
+<script>/* spark-ux-v2 haptic */(function(){if(!navigator.vibrate)return;var last=0;document.addEventListener("click",function(e){var now=Date.now();if(now-last<50)return;var t=e.target&&e.target.closest&&e.target.closest("button,a[role=button],[data-haptic]");if(!t||t.disabled)return;last=now;try{navigator.vibrate(8)}catch(_){}},{passive:true});})();</script>
+<style>/* spark-ux-v3 */#sx-loading{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:11000;display:none;align-items:center;justify-content:center;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}#sx-loading.show{display:flex}#sx-loading .sp{width:50px;height:50px;border:5px solid rgba(255,255,255,.2);border-top-color:#5fc4ff;border-radius:50%;animation:sx-spin .8s linear infinite}@keyframes sx-spin{to{transform:rotate(360deg)}}.sx-toast{position:fixed;bottom:80px;left:50%;transform:translate(-50%,30px);background:#222;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:11500;opacity:0;transition:opacity .3s,transform .3s;max-width:90%;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.4);font-family:system-ui,-apple-system,sans-serif;pointer-events:none}.sx-toast.show{opacity:1;transform:translate(-50%,0)}.sx-toast-success{background:#10b981}.sx-toast-error{background:#ef4444}.sx-toast-warn{background:#f59e0b}.sx-pwa-banner{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(20,20,30,.95);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;z-index:9998;max-width:92%;width:340px;box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:13px;font-family:system-ui,-apple-system,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:sx-pwa-in .35s ease-out}@keyframes sx-pwa-in{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translateX(-50%)}}.sx-pwa-banner .ico{font-size:22px;flex-shrink:0}.sx-pwa-banner .body{flex:1;line-height:1.3;min-width:0}.sx-pwa-banner .body b{display:block;font-size:12px;font-weight:700;margin-bottom:1px}.sx-pwa-banner .body span{font-size:10px;opacity:.7;display:block}.sx-pwa-banner button{flex-shrink:0;background:#5fc4ff;color:#000;border:0;padding:7px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;font-family:inherit}.sx-pwa-banner button.x{background:transparent;color:#aaa;font-size:18px;padding:0;width:26px;height:26px;line-height:1}.sx-alert{padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.5;border:1.5px solid;font-family:system-ui,sans-serif}.sx-alert-error{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.4);color:#fff}.sx-alert-warn{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.4);color:#fff}.sx-alert-info{background:rgba(95,196,255,.12);border-color:rgba(95,196,255,.4);color:#fff}</style>
+<script>/* spark-ux-v3 */(function(){if(window.SX)return;function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}var SX={};window.SX=SX;var lEl=null,lN=0;SX.loading=function(on){if(on){lN++;if(!lEl){lEl=el("div");lEl.id="sx-loading";lEl.appendChild(el("div","sp"));document.body.appendChild(lEl)}lEl.classList.add("show")}else{lN=Math.max(0,lN-1);if(lN===0&&lEl)lEl.classList.remove("show")}};SX.toast=function(msg,opts){opts=opts||{};var t=el("div","sx-toast sx-toast-"+(opts.type||"info"),msg);document.body.appendChild(t);requestAnimationFrame(function(){t.classList.add("show")});setTimeout(function(){t.classList.remove("show");setTimeout(function(){if(t.parentNode)t.parentNode.removeChild(t)},300)},opts.duration||2200)};SX.success=function(m){SX.toast(m,{type:"success"})};SX.error=function(m,o){SX.toast(m,Object.assign({type:"error",duration:3500},o||{}))};SX.warn=function(m){SX.toast(m,{type:"warn"})};SX.alert=function(msg,kind){var d=el("div","sx-alert sx-alert-"+(kind||"info"),msg);return d};function pwa(){try{if(matchMedia("(display-mode: standalone)").matches)return;if(navigator.standalone)return;var key="sx-pwa-dismissed";var d=0;try{d=parseInt(localStorage.getItem(key)||"0",10)}catch(_){}if(Date.now()-d<7*86400000)return;var deferred=null,banner=null;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;show("android")});var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent);if(isIOS&&!navigator.standalone){setTimeout(function(){show("ios")},6000)}function show(platform){if(banner)return;banner=el("div","sx-pwa-banner");banner.appendChild(el("div","ico","📱"));var b=el("div","body");b.appendChild(el("b","",platform==="ios"?"ホームに追加で再アクセス簡単！":"アプリとしてインストールできます"));b.appendChild(el("span","",platform==="ios"?"共有 → ホーム画面に追加":"タップでインストール"));banner.appendChild(b);var add=el("button","","追加");add.addEventListener("click",function(){if(deferred){deferred.prompt();deferred.userChoice.finally(function(){dismiss()})}else{SX.toast(platform==="ios"?"共有 → 「ホーム画面に追加」":"対応ブラウザでお試しを",{duration:4000});dismiss()}});var x=el("button","x","✕");x.addEventListener("click",dismiss);banner.appendChild(add);banner.appendChild(x);document.body.appendChild(banner);}function dismiss(){if(banner&&banner.parentNode)banner.parentNode.removeChild(banner);banner=null;try{localStorage.setItem(key,String(Date.now()))}catch(_){}}}catch(_){}}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",pwa);else pwa();})();</script>
+<script>/* spark-track-v1 */(function(){if(window.SX_TRACKED)return;window.SX_TRACKED=true;var SU="https://qheeiwmzkhovlfdruomk.supabase.co",SK="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFoZWVpd216a2hvdmxmZHJ1b21rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY2NzkyMTEsImV4cCI6MjA5MjI1NTIxMX0.eVKps24w6oydFOIQINhcuAXWlp29fXqylWOX8MxMRe0";var slug="typing-jp";var sid="";try{sid=sessionStorage.getItem("sx_sid");if(!sid){sid=Math.random().toString(36).slice(2,10);sessionStorage.setItem("sx_sid",sid)}}catch(_){sid=Math.random().toString(36).slice(2,10)}var utm="";try{var p=new URLSearchParams(location.search);utm=p.get("utm_source")||p.get("ref")||""}catch(_){}var body={app_slug:slug,ref:(document.referrer||"").slice(0,200)||null,utm:utm.slice(0,50)||null,ua_mobile:/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent),session_id:sid};try{fetch(SU+"/rest/v1/pageviews",{method:"POST",headers:{"apikey":SK,"Authorization":"Bearer "+SK,"Content-Type":"application/json","Prefer":"return=minimal"},body:JSON.stringify(body),keepalive:true}).catch(function(){})}catch(_){}})();</script>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="toolbar">
+    <button class="iconbtn" id="muteBtn" aria-label="ミュート切替">🔊</button>
+  </div>
+
+  <!-- HUD -->
+  <div class="hud">
+    <div class="stat time"><div class="lbl">のこり</div><div class="val" id="hTime">60</div></div>
+    <div class="stat"><div class="lbl">スコア</div><div class="val" id="hScore">0</div></div>
+    <div class="stat combo"><div class="lbl">コンボ</div><div class="val" id="hCombo">0</div></div>
+    <div class="stat"><div class="lbl">正確率</div><div class="val" id="hAcc">100<span style="font-size:11px">%</span></div></div>
+  </div>
+
+  <!-- Stage -->
+  <div class="stage">
+    <div class="combo-pop" id="comboPop"></div>
+    <div class="kana" id="kana">じゅんびちゅう</div>
+    <div class="roma" id="roma"></div>
+    <div class="meta">
+      <span id="metaTyped">打鍵 0</span>
+      <span id="metaMiss">ミス 0</span>
+    </div>
+  </div>
+
+  <!-- Tap keyboard -->
+  <div class="kbwrap" id="kbwrap"></div>
+
+  <!-- Start overlay -->
+  <div class="ov" id="startOv">
+    <div class="title">タイピング<span class="sub">ローマ字 ・ 制限時間チャレンジ</span></div>
+    <div class="lead">表示されたひらがなを<b>ローマ字</b>で入力しよう。<br>キーボードでもタップでもOK。<br>制限時間内にできるだけ多く打って、コンボとスコアを伸ばそう！</div>
+    <div class="opt" id="timeOpt">
+      <div class="chip" data-t="30">30秒</div>
+      <div class="chip on" data-t="60">60秒</div>
+      <div class="chip" data-t="90">90秒</div>
+    </div>
+    <button class="btn" id="startBtn">スタート</button>
+    <div class="best" id="startBest"></div>
+  </div>
+
+  <!-- Result overlay -->
+  <div class="ov hide" id="resultOv">
+    <div class="title" style="font-size:clamp(26px,8vw,40px)">けっか</div>
+    <div class="newrec" id="newRec" style="display:none">★ ハイスコア更新！ ★</div>
+    <div class="results">
+      <div class="cell full"><div class="lbl">スコア</div><div class="num gold" id="rScore">0</div></div>
+      <div class="cell"><div class="lbl">正確率</div><div class="num" id="rAcc">0%</div></div>
+      <div class="cell"><div class="lbl">KPM</div><div class="num" id="rKpm">0</div></div>
+      <div class="cell"><div class="lbl">正打鍵</div><div class="num" id="rHit">0</div></div>
+      <div class="cell"><div class="lbl">最大コンボ</div><div class="num" id="rCombo">0</div></div>
+    </div>
+    <div class="best" id="rBest"></div>
+    <button class="btn" id="againBtn">もう一度</button>
+    <button class="btn sub" id="homeBtn">タイトルへ</button>
+  </div>
+
+</div>
+
+<input class="hidden-input" id="capture" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="latin">
+
+<script>
+"use strict";
+(function(){
+  // ---------- お題データ（ひらがな + 代表ローマ字） ----------
+  // roma は標準的な1通り。判定側で si/shi・tu/tsu・nn 等の別表記も許容する。
+  var WORDS = [
+    ["さくら","sakura"],["やま","yama"],["うみ","umi"],["かわ","kawa"],["そら","sora"],
+    ["たいよう","taiyou"],["つき","tuki"],["ほし","hosi"],["はな","hana"],["とり","tori"],
+    ["ねこ","neko"],["いぬ","inu"],["でんしゃ","densya"],["がっこう","gakkou"],["せんせい","sensei"],
+    ["ともだち","tomodachi"],["かぞく","kazoku"],["しごと","sigoto"],["やすみ","yasumi"],["あさごはん","asagohan"],
+    ["りんご","ringo"],["みかん","mikan"],["ぶどう","budou"],["すいか","suika"],["いちご","ichigo"],
+    ["こうえん","kouen"],["えき","eki"],["くるま","kuruma"],["じてんしゃ","jitensya"],["ひこうき","hikouki"],
+    ["てがみ","tegami"],["でんわ","denwa"],["かばん","kaban"],["ぼうし","bousi"],["くつ","kutu"],
+    ["あめ","ame"],["ゆき","yuki"],["かぜ","kaze"],["くも","kumo"],["にじ","niji"],
+    ["はる","haru"],["なつ","natu"],["あき","aki"],["ふゆ","fuyu"],["あした","asita"],
+    ["きょう","kyou"],["きのう","kinou"],["じかん","jikan"],["おんがく","ongaku"],["えいが","eiga"],
+    ["ありがとう","arigatou"],["こんにちは","konnichiha"],["おはよう","ohayou"],["がんばろう","ganbarou"],["たのしい","tanosii"],
+    ["うつくしい","utukusii"],["はやい","hayai"],["おそい","osoi"],["あたらしい","atarasii"],["ふるい","furui"],
+    ["みず","mizu"],["こおり","koori"],["でんき","denki"],["ほのお","honoo"],["かみなり","kaminari"],
+    ["まいにちれんしゅう","mainichirensyuu"],["とうきょうタワー","toukyoutawaa"],["こんぴゅーた","konpyuuta"],
+    ["プログラム","puroguramu"],["キーボード","kiiboodo"],["すぴーど","supiido"],["ちゃれんじ","tyarenji"],
+    ["しゅくだい","syukudai"],["びょういん","byouin"],["りょうり","ryouri"],["きっぷ","kippu"]
+  ];
+
+  // ---------- 別表記マップ：そのローマ字綴りの“同義開始トークン” ----------
+  // key=標準綴りの一部、value=許容される別綴り（前方一致で判定）
+  // 動的に「現在位置からの残り文字列」に対して別綴りを許容する。
+  var ALT = [
+    // [標準, [別表記...]]
+    ["shi","si"], ["si","shi"],
+    ["chi","ti"], ["ti","chi"],
+    ["tsu","tu"], ["tu","tsu"],
+    ["fu","hu"], ["hu","fu"],
+    ["ji","zi"], ["zi","ji"],
+    ["sha","sya"], ["sya","sha"],
+    ["shu","syu"], ["syu","shu"],
+    ["sho","syo"], ["syo","sho"],
+    ["cha","tya"], ["tya","cha"],
+    ["chu","tyu"], ["tyu","chu"],
+    ["cho","tyo"], ["tyo","cho"],
+    ["ja","jya"], ["jya","ja"], ["ja","zya"], ["zya","ja"],
+    ["ju","jyu"], ["jyu","ju"],
+    ["jo","jyo"], ["jyo","jo"]
+  ];
+
+  // ---------- DOM ----------
+  var $ = function(id){ return document.getElementById(id); };
+  var elKana=$("kana"), elRoma=$("roma"),
+      elTime=$("hTime"), elScore=$("hScore"), elCombo=$("hCombo"), elAcc=$("hAcc"),
+      elTyped=$("metaTyped"), elMiss=$("metaMiss"), comboPop=$("comboPop"),
+      startOv=$("startOv"), resultOv=$("resultOv"),
+      startBtn=$("startBtn"), againBtn=$("againBtn"), homeBtn=$("homeBtn"),
+      muteBtn=$("muteBtn"), capture=$("capture"),
+      kbwrap=$("kbwrap"), timeOpt=$("timeOpt"), startBest=$("startBest");
+
+  // ---------- 状態 ----------
+  var LS = "typing-jp:best";
+  var state = {
+    running:false, timeLimit:60, timeLeft:60,
+    score:0, combo:0, maxCombo:0,
+    hits:0, miss:0,
+    word:null, roma:"", pos:0, badFlash:false,
+    tStart:0, raf:0, tick:0
+  };
+
+  // ---------- WebAudio ----------
+  var audio = { ctx:null, muted:false };
+  function ensureAudio(){
+    if(audio.ctx) return;
+    try{
+      var AC = window.AudioContext || window.webkitAudioContext;
+      audio.ctx = new AC();
+    }catch(e){ audio.ctx = null; }
+  }
+  function beep(freq, dur, type, vol){
+    if(audio.muted || !audio.ctx) return;
+    try{
+      var ctx = audio.ctx;
+      if(ctx.state === "suspended") ctx.resume();
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = type || "square";
+      o.frequency.value = freq;
+      g.gain.value = 0.0001;
+      o.connect(g); g.connect(ctx.destination);
+      var t = ctx.currentTime;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol||0.12, t+0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t+(dur||0.06));
+      o.start(t);
+      o.stop(t+(dur||0.06)+0.02);
+    }catch(e){}
+  }
+  function sndHit(){ beep(660, 0.05, "square", 0.10); }
+  function sndMiss(){ beep(150, 0.12, "sawtooth", 0.14); }
+  function sndClear(){ beep(880,0.07,"square",0.12); setTimeout(function(){beep(1175,0.10,"square",0.12);},70); }
+  function sndEnd(){ beep(523,0.12,"triangle",0.13); setTimeout(function(){beep(392,0.18,"triangle",0.13);},130); }
+
+  // ---------- お題セットアップ ----------
+  function pickWord(){
+    var w;
+    do{ w = WORDS[(Math.random()*WORDS.length)|0]; }while(state.word && w===state.word && WORDS.length>1);
+    state.word = w;
+    state.roma = w[1].toLowerCase();
+    state.pos = 0;
+    state.badFlash = false;
+    elKana.textContent = w[0];
+    renderRoma();
+  }
+
+  function renderRoma(){
+    var r = state.roma, p = state.pos;
+    var html = "";
+    if(p>0) html += '<span class="d">'+esc(r.slice(0,p))+'</span>';
+    if(p < r.length){
+      html += '<span class="c'+(state.badFlash?' bad':'')+'">'+esc(r[p])+'</span>';
+      if(p+1 < r.length) html += '<span class="r">'+esc(r.slice(p+1))+'</span>';
+    }
+    elRoma.innerHTML = html;
+    highlightNextKey(p < r.length ? r[p] : null);
+  }
+  function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+  // ---------- 入力判定（別表記許容） ----------
+  // 現在位置 pos から、押された文字 ch が正しいかを判定。
+  // 別表記マップを使い、残り文字列が別綴りで始まる場合はその綴りに“置き換えて”進める。
+  function tryKey(ch){
+    if(!state.running) return;
+    ch = ch.toLowerCase();
+    var r = state.roma, p = state.pos;
+    if(p >= r.length) return;
+
+    // 1) そのまま一致
+    if(r[p] === ch){
+      advance(1, ch);
+      return;
+    }
+    // 2) 別表記許容：残り文字列 rest が標準綴り start で始まり、
+    //    別綴り alt の先頭文字が ch と一致するなら、roma を alt に置換して進める。
+    var rest = r.slice(p);
+    for(var i=0;i<ALT.length;i++){
+      var std = ALT[i][0], alt = ALT[i][1];
+      if(rest.indexOf(std) === 0 && alt[0] === ch){
+        // roma を [0..p) + alt + [p+std.length..] に書き換え
+        state.roma = r.slice(0,p) + alt + r.slice(p+std.length);
+        advance(1, ch);
+        return;
+      }
+    }
+    // 3) ミス
+    miss();
+  }
+
+  function advance(n, ch){
+    state.pos += n;
+    state.hits += 1;
+    state.combo += 1;
+    if(state.combo > state.maxCombo) state.maxCombo = state.combo;
+    // スコア：基礎10 + コンボボーナス
+    state.score += 10 + Math.min(state.combo, 30);
+    state.badFlash = false;
+    sndHit();
+    flashTapKey(ch);
+    updateHud();
+    showCombo();
+    if(state.pos >= state.roma.length){
+      // お題クリアボーナス
+      state.score += 50;
+      sndClear();
+      updateHud();
+      pickWord();
+    }else{
+      renderRoma();
+    }
+  }
+
+  function miss(){
+    state.miss += 1;
+    state.combo = 0;
+    state.badFlash = true;
+    sndMiss();
+    updateHud();
+    renderRoma();
+    // フラッシュ後に解除
+    setTimeout(function(){
+      if(state.badFlash){ state.badFlash=false; if(state.running) renderRoma(); }
+    },180);
+    hideCombo();
+  }
+
+  // ---------- HUD ----------
+  function updateHud(){
+    elScore.textContent = state.score;
+    elCombo.textContent = state.combo;
+    var total = state.hits + state.miss;
+    var acc = total? Math.round(state.hits/total*100) : 100;
+    elAcc.innerHTML = acc+'<span style="font-size:11px">%</span>';
+    elTyped.textContent = "打鍵 "+state.hits;
+    elMiss.textContent = "ミス "+state.miss;
+  }
+  var comboTimer=0;
+  function showCombo(){
+    if(state.combo>=3){
+      comboPop.textContent = state.combo+" COMBO!";
+      comboPop.classList.add("show");
+      clearTimeout(comboTimer);
+      comboTimer = setTimeout(hideCombo, 700);
+    }
+  }
+  function hideCombo(){ comboPop.classList.remove("show"); }
+
+  // ---------- タイマー ----------
+  function startTimer(){
+    state.tStart = Date.now();
+    state.timeLeft = state.timeLimit;
+    elTime.textContent = state.timeLeft;
+    state.tick = setInterval(function(){
+      var elapsed = (Date.now()-state.tStart)/1000;
+      var left = Math.max(0, state.timeLimit - elapsed);
+      state.timeLeft = left;
+      elTime.textContent = Math.ceil(left);
+      if(left <= 0){ endGame(); }
+    }, 100);
+  }
+
+  // ---------- ゲーム制御 ----------
+  function startGame(){
+    ensureAudio();
+    if(audio.ctx && audio.ctx.state === "suspended") audio.ctx.resume();
+    state.running = true;
+    state.score = 0; state.combo = 0; state.maxCombo = 0;
+    state.hits = 0; state.miss = 0;
+    state.word = null;
+    updateHud();
+    startOv.classList.add("hide");
+    resultOv.classList.add("hide");
+    pickWord();
+    startTimer();
+    // モバイルIME回避のため hidden input にフォーカスはしない（keydownで取る）
+  }
+
+  function endGame(){
+    if(!state.running) return;
+    state.running = false;
+    clearInterval(state.tick);
+    sndEnd();
+    hideCombo();
+
+    var total = state.hits + state.miss;
+    var acc = total? Math.round(state.hits/total*100) : 100;
+    var minutes = state.timeLimit/60;
+    var kpm = minutes? Math.round(state.hits/minutes) : 0;
+
+    // ハイスコア
+    var best = loadBest();
+    var isNew = state.score > best;
+    if(isNew){ saveBest(state.score); }
+
+    $("rScore").textContent = state.score;
+    $("rAcc").textContent = acc+"%";
+    $("rKpm").textContent = kpm;
+    $("rHit").textContent = state.hits;
+    $("rCombo").textContent = state.maxCombo;
+    $("newRec").style.display = isNew ? "block" : "none";
+    $("rBest").textContent = "ハイスコア: "+(isNew?state.score:best);
+
+    resultOv.classList.remove("hide");
+  }
+
+  function loadBest(){
+    try{ var v = parseInt(localStorage.getItem(LS),10); return isNaN(v)?0:v; }catch(e){ return 0; }
+  }
+  function saveBest(v){
+    try{ localStorage.setItem(LS, String(v)); }catch(e){}
+  }
+  function refreshStartBest(){
+    var b = loadBest();
+    startBest.textContent = b>0 ? ("これまでのハイスコア: "+b) : "まだ記録なし — 最初の記録を作ろう！";
+  }
+
+  // ---------- 画面タップキーボード ----------
+  var ROWS = [
+    "qwertyuiop".split(""),
+    "asdfghjkl".split(""),
+    ["BS"].concat("zxcvbnm".split(""))
+  ];
+  var keyEls = {}; // char -> element
+  function buildKeyboard(){
+    kbwrap.innerHTML = "";
+    ROWS.forEach(function(row){
+      var rEl = document.createElement("div");
+      rEl.className = "kbrow";
+      row.forEach(function(k){
+        var b = document.createElement("div");
+        if(k==="BS"){
+          b.className = "key wide";
+          b.textContent = "⌫";
+          b.dataset.k = "BS";
+        }else{
+          b.className = "key";
+          b.textContent = k;
+          b.dataset.k = k;
+          keyEls[k] = b;
+        }
+        rEl.appendChild(b);
+      });
+      kbwrap.appendChild(rEl);
+    });
+    // space row
+    var sEl = document.createElement("div");
+    sEl.className = "kbrow";
+    var dash = document.createElement("div");
+    dash.className = "key"; dash.textContent = "-"; dash.dataset.k="-"; keyEls["-"]=dash;
+    var spc = document.createElement("div");
+    spc.className = "key spc"; spc.textContent = "space"; spc.dataset.k=" ";
+    var en = document.createElement("div");
+    en.className = "key"; en.textContent = "↵"; en.dataset.k="ENTER";
+    sEl.appendChild(dash); sEl.appendChild(spc); sEl.appendChild(en);
+    kbwrap.appendChild(sEl);
+
+    // タップ操作（pointerで反応）
+    kbwrap.addEventListener("pointerdown", function(e){
+      var t = e.target.closest(".key");
+      if(!t) return;
+      e.preventDefault();
+      var k = t.dataset.k;
+      if(k==="BS" || k==="ENTER") return; // 補助キーは判定に使わない
+      ensureAudio();
+      if(audio.ctx && audio.ctx.state==="suspended") audio.ctx.resume();
+      t.classList.add("hit");
+      setTimeout(function(){ t.classList.remove("hit"); },90);
+      handleChar(k);
+    }, {passive:false});
+  }
+
+  function flashTapKey(ch){
+    var el = keyEls[ch];
+    if(el){ el.classList.add("hit"); setTimeout(function(){ el.classList.remove("hit"); },90); }
+  }
+  function highlightNextKey(ch){
+    for(var k in keyEls){ keyEls[k].classList.remove("next"); }
+    if(ch && keyEls[ch]) keyEls[ch].classList.add("next");
+  }
+
+  // ---------- 共通：文字入力ハンドラ ----------
+  function handleChar(ch){
+    if(!state.running) return;
+    if(/^[a-z\-]$/.test(ch)) tryKey(ch);
+  }
+
+  // ---------- 物理キーボード ----------
+  document.addEventListener("keydown", function(e){
+    // 入力中のスクロール抑止系
+    if(e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key;
+    if(k===" " || k==="Spacebar"){ e.preventDefault(); }
+    if(state.running){
+      if(k && k.length===1){
+        var lc = k.toLowerCase();
+        if(/^[a-z\-]$/.test(lc)){
+          e.preventDefault();
+          ensureAudio();
+          handleChar(lc);
+        }
+      }
+    }else{
+      // スタート/結果画面で Enter / Space で開始
+      if(k==="Enter" || k===" "){
+        e.preventDefault();
+        if(!resultOv.classList.contains("hide")) startGame();
+        else if(!startOv.classList.contains("hide")) startGame();
+      }
+    }
+  });
+
+  // ---------- ミュート ----------
+  muteBtn.addEventListener("click", function(){
+    audio.muted = !audio.muted;
+    muteBtn.textContent = audio.muted ? "🔇" : "🔊";
+    if(!audio.muted){ ensureAudio(); beep(880,0.05,"square",0.1); }
+  });
+
+  // ---------- 時間オプション ----------
+  timeOpt.addEventListener("click", function(e){
+    var c = e.target.closest(".chip");
+    if(!c) return;
+    Array.prototype.forEach.call(timeOpt.children, function(ch){ ch.classList.remove("on"); });
+    c.classList.add("on");
+    state.timeLimit = parseInt(c.dataset.t,10) || 60;
+    elTime.textContent = state.timeLimit;
+  });
+
+  // ---------- ボタン ----------
+  startBtn.addEventListener("click", startGame);
+  againBtn.addEventListener("click", startGame);
+  homeBtn.addEventListener("click", function(){
+    resultOv.classList.add("hide");
+    startOv.classList.remove("hide");
+    refreshStartBest();
+    elTime.textContent = state.timeLimit;
+    elScore.textContent = 0; elCombo.textContent = 0;
+    elAcc.innerHTML = '100<span style="font-size:11px">%</span>';
+    elTyped.textContent = "打鍵 0"; elMiss.textContent = "ミス 0";
+    elKana.textContent = "じゅんびちゅう"; elRoma.innerHTML="";
+    highlightNextKey(null);
+  });
+
+  // ---------- ダブルタップズーム抑止 ----------
+  var lastTouch = 0;
+  document.addEventListener("touchend", function(e){
+    var now = Date.now();
+    if(now - lastTouch <= 300){ e.preventDefault(); }
+    lastTouch = now;
+  }, {passive:false});
+
+  // ---------- 初期化 ----------
+  buildKeyboard();
+  refreshStartBest();
+  elTime.textContent = state.timeLimit;
+  updateHud();
+})();
+</script>
+
+<style>/* spark-cross-v3 */#sx-apps{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));z-index:9999;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;border:2px solid rgba(255,255,255,.4);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;font-family:inherit;box-shadow:0 2px 8px rgba(0,0,0,.4)}#sx-apps:active{transform:scale(.92)}#sx-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif}#sx-modal.open{display:flex}#sx-modal-inner{background:#1a1a2e;border:2px solid rgba(255,255,255,.2);border-radius:14px;max-width:420px;width:100%;max-height:80vh;overflow:hidden;display:flex;flex-direction:column;color:#fff}#sx-modal-head{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.1);display:flex;justify-content:space-between;align-items:center}#sx-modal-head .ttl{font-size:14px;font-weight:bold}#sx-modal-close{background:transparent;border:0;color:#fff;font-size:22px;cursor:pointer;padding:0;line-height:1;width:32px;height:32px}#sx-list-host{flex:1;overflow-y:auto}#sx-modal-list{padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px}#sx-modal-list a{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 8px;color:#fff;text-decoration:none;border-radius:10px;background:rgba(255,255,255,.05);font-size:11px;text-align:center;line-height:1.3}#sx-modal-list a:active{background:rgba(255,255,255,.15);transform:scale(.97)}#sx-modal-list .e{font-size:28px;line-height:1}.sx-skel{padding:32px 16px;text-align:center;opacity:.6;font-size:12px}</style>
+<button id="sx-apps" aria-label="other apps">&#127918;</button>
+<script>(function(){var SU="https://qheeiwmzkhovlfdruomk.supabase.co",SK="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFoZWVpd216a2hvdmxmZHJ1b21rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY2NzkyMTEsImV4cCI6MjA5MjI1NTIxMX0.eVKps24w6oydFOIQINhcuAXWlp29fXqylWOX8MxMRe0";var CK="sx_apps_cache_v1",TTL=5*60*1000;var b=document.getElementById("sx-apps");if(!b)return;var m=null,host=null,titleEl=null;function lc(){try{var c=JSON.parse(localStorage.getItem(CK)||"null");if(c&&Date.now()-c.t<TTL)return c.apps}catch(_){}return null}function sc(a){try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),apps:a}))}catch(_){}}function fetchApps(){return fetch(SU+"/rest/v1/apps?select=slug,title,url,emoji&is_public=eq.true&order=created_at",{headers:{"apikey":SK,"Authorization":"Bearer "+SK}}).then(function(r){return r.json()}).then(function(a){if(Array.isArray(a))sc(a);return a})}function render(apps){if(!host)return;while(host.firstChild)host.removeChild(host.firstChild);var list=document.createElement("div");list.id="sx-modal-list";var here="typing-jp";apps.filter(function(a){return a.slug!==here}).forEach(function(a){var lnk=document.createElement("a");lnk.href=a.url;lnk.target="_blank";lnk.rel="noopener noreferrer";var e=document.createElement("span");e.className="e";e.textContent=a.emoji||"🎮";var n=document.createElement("span");n.textContent=a.title;lnk.appendChild(e);lnk.appendChild(n);list.appendChild(lnk)});host.appendChild(list);if(titleEl)titleEl.textContent="もっと遊ぶ ✨ ("+apps.length+"本)"}function open(){if(!m){m=document.createElement("div");m.id="sx-modal";var inner=document.createElement("div");inner.id="sx-modal-inner";var head=document.createElement("div");head.id="sx-modal-head";titleEl=document.createElement("div");titleEl.className="ttl";titleEl.textContent="もっと遊ぶ ✨";var c=document.createElement("button");c.id="sx-modal-close";c.textContent="✕";c.setAttribute("aria-label","close");c.addEventListener("click",close);head.appendChild(titleEl);head.appendChild(c);host=document.createElement("div");host.id="sx-list-host";var sk=document.createElement("div");sk.className="sx-skel";sk.textContent="読み込み中…";host.appendChild(sk);inner.appendChild(head);inner.appendChild(host);m.appendChild(inner);m.addEventListener("click",function(e){if(e.target===m)close()});document.body.appendChild(m);var cached=lc();if(cached)render(cached);fetchApps().then(function(a){if(Array.isArray(a)&&a.length)render(a)}).catch(function(){if(!cached){while(host.firstChild)host.removeChild(host.firstChild);var er=document.createElement("div");er.className="sx-skel";er.textContent="読み込みに失敗しました";host.appendChild(er)}});}m.classList.add("open")}function close(){if(m)m.classList.remove("open")}b.addEventListener("click",open);})();</script>
+<style>/* spark-rules-v1 */#sx-help{position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));z-index:9999;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;border:2px solid rgba(255,255,255,.4);font-size:18px;font-weight:bold;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;font-family:inherit;box-shadow:0 2px 8px rgba(0,0,0,.4)}#sx-help:active{transform:scale(.92)}#sx-rules-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif}#sx-rules-modal.open{display:flex}#sx-rules-inner{background:#1a1a2e;border:2px solid rgba(255,255,255,.2);border-radius:14px;max-width:420px;width:100%;max-height:85vh;overflow:hidden;display:flex;flex-direction:column;color:#fff}#sx-rules-head{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.1);display:flex;justify-content:space-between;align-items:center;flex-shrink:0}#sx-rules-head .ttl{font-size:14px;font-weight:bold}#sx-rules-close{background:transparent;border:0;color:#fff;font-size:22px;cursor:pointer;padding:0;line-height:1;width:32px;height:32px}#sx-rules-body{padding:18px;overflow-y:auto;flex:1;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word}.sx-rules-skel{padding:32px 16px;text-align:center;opacity:.6;font-size:12px}</style>
+<button id="sx-help" aria-label="rules">?</button>
+<script>(function(){var SU="https://qheeiwmzkhovlfdruomk.supabase.co",SK="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFoZWVpd216a2hvdmxmZHJ1b21rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY2NzkyMTEsImV4cCI6MjA5MjI1NTIxMX0.eVKps24w6oydFOIQINhcuAXWlp29fXqylWOX8MxMRe0";var CK="sx_rules_cache_v2",TTL=86400000;var b=document.getElementById("sx-help");if(!b)return;var m=null,body=null;function lc(s){try{var c=JSON.parse(localStorage.getItem(CK)||"{}");var e=c[s];if(e&&Date.now()-e.ts<TTL)return e.r}catch(_){}return null}function sc(s,r){try{var c=JSON.parse(localStorage.getItem(CK)||"{}");c[s]={r:r,ts:Date.now()};localStorage.setItem(CK,JSON.stringify(c))}catch(_){}}function getSlug(){return"typing-jp"}function fetchRules(s){return fetch(SU+"/rest/v1/apps?select=rules&slug=eq."+encodeURIComponent(s),{headers:{"apikey":SK,"Authorization":"Bearer "+SK}}).then(function(r){return r.json()}).then(function(d){return d&&d[0]&&d[0].rules})}function open(){if(!m){m=document.createElement("div");m.id="sx-rules-modal";var inner=document.createElement("div");inner.id="sx-rules-inner";var head=document.createElement("div");head.id="sx-rules-head";var t=document.createElement("div");t.className="ttl";t.textContent="📖 ルール / 遊び方";var c=document.createElement("button");c.id="sx-rules-close";c.textContent="✕";c.addEventListener("click",close);head.appendChild(t);head.appendChild(c);body=document.createElement("div");body.id="sx-rules-body";var sk=document.createElement("div");sk.className="sx-rules-skel";sk.textContent="読み込み中…";body.appendChild(sk);inner.appendChild(head);inner.appendChild(body);m.appendChild(inner);m.addEventListener("click",function(e){if(e.target===m)close()});document.body.appendChild(m);var slug=getSlug();var cached=lc(slug);if(cached){body.textContent=cached}fetchRules(slug).then(function(r){if(r){sc(slug,r);body.textContent=r}else if(!cached){body.textContent="このアプリのルールはまだ用意されていません。"}}).catch(function(){if(!cached)body.textContent="読み込みに失敗しました"});}m.classList.add("open")}function close(){if(m)m.classList.remove("open")}b.addEventListener("click",open);})();</script>
+<script>/* spark-share-v1 */(function(){var SU=location.href,TT=document.title;function share(){if(navigator.share){navigator.share({title:TT,url:SU}).catch(function(){})}else{try{navigator.clipboard.writeText(SU);if(window.SX)SX.success("URLをコピーしました")}catch(_){}}}window.SX_SHARE=share;document.addEventListener("click",function(e){var t=e.target&&e.target.closest&&e.target.closest("[data-share],.sx-share,#btn-share");if(t){e.preventDefault();share()}})})();</script>
+</body>
+</html>
